@@ -7,6 +7,12 @@
 #include <numeric>
 #include <cmath>
 
+
+struct Dataset {
+    std::vector<std::vector<double>> XTrain, XVal, XTest;
+    std::vector<double> yTrain, yVal, yTest;
+};
+
 // Splits "a,b,c" into {"a","b","c"}
 static std::vector<std::string> splitLine(const std::string& line) {
     std::vector<std::string> parts;
@@ -144,6 +150,26 @@ std::vector<std::vector<double>> DataLoader::standardize(const std::vector<std::
         for (size_t j = 0; j < row.size(); j++)
             row[j] = (row[j] - mean_[j]) / std_[j];
     return out;
+}
+
+Dataset getCleanData(std::string path) {
+    DataLoader loader;
+
+    loader.load(path);
+    loader.replaceZerosWithMedian({1, 2, 3, 4, 5});
+    loader.split(0.7, 0.15, 42);
+    loader.fitScaler();
+
+    Dataset data;
+    data.XTrain = loader.standardize(loader.XTrain());
+    data.XVal   = loader.standardize(loader.XVal());
+    data.XTest  = loader.standardize(loader.XTest());
+
+    data.yTrain = loader.yTrain();
+    data.yVal   = loader.yVal();
+    data.yTest  = loader.yTest();
+
+    return data;
 }
 
 const std::vector<std::vector<double>>& DataLoader::XTrain() const { return XTrain_; }

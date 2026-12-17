@@ -7,3 +7,5 @@ venv/
 *.pkl
 *.log
 .DS_Store
+test_loader
+test_fuzzy

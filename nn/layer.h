@@ -16,6 +16,8 @@ public:
 
     Matrix grad_weights;
 
+
+
     Layer(int n_in, int n_out, const std::string& activation, std::mt19937& rng);
 
 

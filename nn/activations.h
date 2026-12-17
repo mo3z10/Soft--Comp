@@ -1,5 +1,5 @@
 #ifndef SOFT__COMP_ACTIVATIONS_H
-
+#define SOFT__COMP_ACTIVATIONS_H
  using namespace std;
 #include <memory>
 #include <string>

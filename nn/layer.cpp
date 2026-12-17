@@ -6,6 +6,7 @@
 Layer::Layer(int n_in, int n_out, const string& activation, mt19937& rng)
     : n_in_(n_in), n_out_(n_out), activation_(make_activation(activation)) {
 
+
     if (n_in <= 0 || n_out <= 0)
         throw invalid_argument("Layer: sizes must be positive");
 

@@ -7,3 +7,4 @@ venv/
 *.pkl
 *.log
 .DS_Store
+test_loader

@@ -220,3 +220,54 @@ A - Continue `experiments/run_experiments.cpp` using the train/val/test split fr
 ```text
 A - Finish `experiments/run_experiments.cpp` by saving the experiment summary/metrics to a text or CSV file inside `experiments/`, and adding placeholder `// TODO (Member 2)` hooks for saving and loading the trained hybrid model and verifying predictions match. Keep the code clean and simple.
 ```
+
+* **Prompts used:**
+
+#### Prompt 12
+```text
+A - make an activations.cpp file where we apply 5 activation functions (Sigmoid, ReLU, Tanh, Linear, Softmax) and their derivatives to matrices
+```
+**Result:** `activations.h/.cpp` with a base class and 5 activations, each with a function and its derivative applied to whole matrices.
+
+#### Prompt 13
+```text
+A - make the layer.cpp and make sure the feed forward is right
+```
+**Result:** `layer.h/.cpp`: a `Layer` that holds its weights and computes the forward pass (weights times inputs, then the activation), checked against a hand-computed example.
+
+#### Prompt 14
+```text
+A - make the config.cpp and make all the parameters hyperparameters (learning rate, activation functions, ... and so on)
+```
+**Result:** `config.h/.cpp`: a `Config` class holding all the hyperparameters (layer sizes, activations, learning rate, epochs, batch size, ...) with a `validate()` check.
+
+#### Prompt 15
+```text
+A - make network.cpp by calling the functions
+```
+**Result:** `network.h/.cpp`: `NeuralNetwork` builds the layers from a `Config` and runs `forward()` and `predict()` through them.
+
+#### Prompt 16
+```text
+A - remove Xavier and He and make the weights be created randomly
+```
+**Result:** weights now start as random numbers between -0.5 and 0.5, using a seed so the runs are repeatable.
+
+#### Prompt 18
+```text
+A - remove the init method
+B - remove the momentum (it is not explained in the lectures)
+```
+**Result:** removed both from `Config` and `Layer`, so the weight update is plain gradient descent.
+
+#### Prompt 19
+```text
+A - make the bias equal to 1 and put its weights with the other weights
+```
+**Result:** a constant input of 1 is added to every sample, and its weights are row 0 of the weight matrix, trained like the others.
+
+#### Prompt 20
+```text
+A - what does the batch do in feed forward
+```
+**Result:** a question only: the forward pass does not use `batch_size`, which matters only in training.

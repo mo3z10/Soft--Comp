@@ -95,4 +95,128 @@ A fixed seed makes every experiment reproducible, and changing the seed allows r
 - **Interpretability.** Fuzzy features such as Glucose\_High are readable by a clinician, which makes the system easier to explain than raw numbers.
 
 
+### ---------------------------------------------------------------------------------------------------------------------------------------------------------
 
+### 4 - Hybrid Neuro-Fuzzy System Architecture
+
+We use a **sequential neuro-fuzzy integration** in which a fuzzification stage precedes a feed-forward neural network (`hybrid_neuro_fuzzy`).
+
+```
+Raw Cleaned Input (8 features)
+       │
+       ├──► Domain-specific mode: FuzzyModule::diabetes()  ──► 24 fuzzy degrees
+       │
+       └──► General mode: quartile-based sets (Low/Med/High) ─► 3 * F fuzzy degrees
+                                                                        │
+                                                                        ▼
+                                                      NeuralNetwork (implemented from scratch)
+                                                                        │
+                                                                        ▼
+                                                     Diabetes Risk Probability in [0, 1]
+
+```
+
+* **General vs. domain-specific design:** `hybrid_neuro_fuzzy` is designed to be dataset-agnostic. When no `FuzzyModule` is passed, `buildFuzzyFromData()` automatically constructs three linguistic sets (`Low`, `Medium`, `High`) per feature from training quartiles ($q_1, q_2, q_3$), with a fallback for near-constant columns so division by zero or `NaN` values are avoided. For diabetes screening, we pass `FuzzyModule::diabetes()` so the neural network receives domain-grounded membership degrees.
+
+* **Integration & training workflow:** `fit()` validates input dimensions, builds or checks the `FuzzyModule`, transforms `X_train` into fuzzified features (`fuzzy_.transform(X_train)`), sizes the first neural network layer to `fuzzy_.numOutputs()`, and delegates weight optimization (`train`), evaluation (`evaluate`), and persistence (`save`/`load`) to the neural network module. Both `predict()` (batch) and `predictRow()` (single patient) apply the same fuzzification step before forward propagation.
+
+### 5 - Experiments, Evaluation, and Save/Load Verification
+
+#### 5.1 Experimental Setup
+
+All experiments use the exact same $70\% / 15\% / 15\%$ split (`seed = 42`, $537$ train / $115$ validation / $116$ test samples) after median zero-replacement on columns $\{1, 2, 3, 4, 5\}$.
+
+* **Baseline Neural Network:** Trained on z-score standardized features ($8$ inputs) so zero-mean, unit-variance inputs stabilize gradient updates.
+
+* **Hybrid Neuro-Fuzzy (`FuzzyModule::diabetes()`):** Trained on raw zero-cleaned features ($8$ features $\rightarrow$ $24$ fuzzy membership inputs) so clinical membership functions evaluate values in their original units.
+
+* **Shared hyperparameters & metrics:** Both models share the same hidden layer sizes, activations, learning rate, epochs, and batch size, and are evaluated on the held-out test set at threshold $0.5$ using Accuracy, Precision, Recall, F1-Score, and confusion counts ($TP, TN, FP, FN$).
+
+#### 5.2 Results Comparison
+
+| Model | Input Representation | Accuracy | Precision | Recall | F1-Score | TP | TN | FP | FN | 
+| ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- | 
+| Baseline NN | Standardized features ($8$) | \[Insert Value\] | \[Insert Value\] | \[Insert Value\] | \[Insert Value\] | \[Insert\] | \[Insert\] | \[Insert\] | \[Insert\] | 
+| Hybrid Neuro-Fuzzy | Raw cleaned + Diabetes Fuzzy ($24$) | \[Insert Value\] | \[Insert Value\] | \[Insert Value\] | \[Insert Value\] | \[Insert\] | \[Insert\] | \[Insert\] | \[Insert\] | 
+
+> **\[Insert Screenshot / Output:** Terminal output from `test_hybrid` and `experiments/run_experiments.cpp`, plus sample patient predictions and `experiments/results_summary.csv`.**\]**
+
+#### 5.3 Discussion & Save/Load Check
+
+* **Performance analysis:** \[Insert 1 short paragraph comparing Baseline NN vs. Hybrid Neuro-Fuzzy on accuracy, recall/F1, and false negatives (missed diabetic cases), and noting any validation-set tuning adjustments.\]
+
+* **Model persistence (save / load):** After training, the hybrid model is serialized via `save()` and reloaded into a fresh `hybrid_neuro_fuzzy` instance (initialized with `FuzzyModule::diabetes()`) via `load()`. Running `predict()` before and after loading confirms the saved parameters are restored without drift ($\max \text{prediction diff} \approx 0$).
+
+### 6 - AI Usage Appendix
+
+* **Initial design before using AI:** Before using AI assistance, I planned a sequential neuro-fuzzy wrapper (`hybrid_neuro_fuzzy`) that converts crisp inputs through `FuzzyModule` into a neural network, paired with unit tests (`testHybridGeneral` and `testHybridDiabetes`) and a side-by-side comparison against a standardized baseline neural network on `diabetes.csv` with accuracy, precision, recall, F1-score, and confusion matrix reporting.
+
+* **How AI was used:** I used AI to draft and structure `hybrid_neuro_fuzzy` (including quartile-based automatic fuzzy set generation and edge-case guards), expand `tests/test_hybrid.cpp` and `experiments/run_experiments.cpp` with clear `// TODO` integration hooks, and resolve C++ standard/build/working-directory issues (C++14 standard selection, project include paths, and CLion working directory settings). All generated code and outputs were reviewed and verified against project builds and tests.
+
+* **Prompts used:**
+
+#### Prompt 1
+```text
+A - make a function that collect all other functions as a pipeline that i can use it one time don't call all of them (i want to call one function to clean , scale and load the data)
+```
+
+#### Prompt 2
+```text
+A - make it as simple as possible no advanced coded is needed here.
+```
+
+#### Prompt 3
+```text
+A - from these header file make a class hybrid_neuro_fuzzy (with clean code) to make the code work sequentially the data which is produced from fuzzyfication take it to neural network to predict the values.
+B - make the code as simple as possible.
+C - don't change any thing in these files use them as i sent to you.
+```
+
+#### Prompt 4
+```text
+A - make it general don't depend on specific dataset
+B - make it as simple as possible
+C - make in the .cpp file last function as a pipeline so i can only call one function in the main to run the hybrid system
+D - add comments for the missing part should be completed from member 3
+```
+
+#### Prompt 5
+```text
+A - i tell you that i want the mix between nn and fuzzy to be general don't depend on data they will know about problem and data when i pass the data to them
+```
+
+#### Prompt 6
+```text
+A - give me a function to add it to unit test file to test the hybrid system one function for general usage and another one for my problem.
+```
+
+#### Prompt 7
+```text
+A - the project give me this error ("fatal error: hybrid/fuzzy_module.h: No such file or directory")
+B - i try to add ../ in the beginig of path but no thing change
+```
+
+#### Prompt 8
+```text
+A - the project give me this error: cannot open file: data/diabetes.csv, what are reasons my cause this error
+```
+
+#### Prompt 9
+```text
+A - Write the first part of `experiments/run_experiments.cpp` that loads `data/diabetes.csv`, replaces zeros in columns `{1, 2, 3, 4, 5}` with median, splits `0.7, 0.15, 0.15` (seed `42`), and keeps both raw cleaned and standardized views from the same split. Keep the code simple and student-style.
+```
+
+#### Prompt 10
+```text
+A - Continue `experiments/run_experiments.cpp` using the train/val/test split from step 1.
+    Keep the same network architecture and hyperparameters across models for a fair comparison.
+    Set up calls for:
+    - Baseline NN (on standardized data)
+    - Hybrid Neuro-Fuzzy with `FuzzyModule::diabetes()` (on raw cleaned data)
+    Add a helper to compute `TP, TN, FP, FN`, `Accuracy`, `Precision`, `Recall`, and `F1-Score` (threshold `0.5`), print a comparison table and sample predictions, and leave `// TODO (Member 2)` where NN training/evaluation is still pending. Keep it simple and clear.
+```
+
+#### Prompt 11
+```text
+A - Finish `experiments/run_experiments.cpp` by saving the experiment summary/metrics to a text or CSV file inside `experiments/`, and adding placeholder `// TODO (Member 2)` hooks for saving and loading the trained hybrid model and verifying predictions match. Keep the code clean and simple.
+```

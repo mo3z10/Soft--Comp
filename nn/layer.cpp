@@ -49,3 +49,53 @@ Matrix Layer::forward(const Matrix& X) {
 
     return activation_->forward(z);
 }
+//Member 2
+Matrix Layer::backward(const Matrix& grad_out) {
+    if (last_input_.empty() || last_z_.empty()) {
+        throw runtime_error("Layer::backward called before forward.");
+    }
+
+    size_t batch_size = last_z_.size();
+    size_t out_dim = last_z_[0].size();
+    size_t in_rows = weights.size();       
+    size_t in_cols = last_input_[0].size(); 
+
+    Matrix grad_z = activation_->backward(last_z_, grad_out);
+
+    
+    grad_weights.assign(in_rows, vector<double>(out_dim, 0.0));
+    for (size_t i = 0; i < in_cols; ++i) {
+        for (size_t k = 0; k < batch_size; ++k) {
+            double x_val = last_input_[k][i];
+            for (size_t j = 0; j < out_dim; ++j) {
+                grad_weights[i][j] += x_val * grad_z[k][j];
+            }
+        }
+    }
+
+    
+    Matrix grad_in(batch_size, vector<double>(n_in_, 0.0));
+    for (size_t k = 0; k < batch_size; ++k) {
+        for (size_t i = 0; i < static_cast<size_t>(n_in_); ++i) {
+            double sum = 0.0;
+            for (size_t j = 0; j < out_dim; ++j) {
+                sum += grad_z[k][j] * weights[i][j];
+            }
+            grad_in[k][i] = sum;
+        }
+    }
+
+    return grad_in;
+}
+
+void Layer::update(double learning_rate) {
+    if (grad_weights.empty()) {
+        throw runtime_error("Layer::update called before backward.");
+    }
+
+    for (size_t i = 0; i < weights.size(); ++i) {
+        for (size_t j = 0; j < weights[i].size(); ++j) {
+            weights[i][j] -= learning_rate * grad_weights[i][j];
+        }
+    }
+}

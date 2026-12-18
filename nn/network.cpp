@@ -59,3 +59,16 @@ std::string NeuralNetwork::summary() const {
     s << "  parameters: " << num_parameters() << "\n";
     return s.str();
 }
+// Member 2 Add
+void NeuralNetwork::backward(const Matrix& grad_out) {
+    Matrix grad = grad_out;
+    for (int i = static_cast<int>(layers_.size()) - 1; i >= 0; --i) {
+        grad = layers_[i].backward(grad);
+    }
+}
+
+void NeuralNetwork::update() {
+    for (auto& layer : layers_) {
+        layer.update(config_.learning_rate);
+    }
+}

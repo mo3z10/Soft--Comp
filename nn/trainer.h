@@ -2,7 +2,7 @@
 #define TRAINER_H
 
 #include "network.h"
-#include "loss.h"
+#include "Loss.h"
 #include "metrics.h"
 #include <string>
 #include <vector>

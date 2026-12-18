@@ -108,8 +108,9 @@ double Trainer::gradient_check(NeuralNetwork& net, const Matrix& X, const Matrix
                 double num_grad = (loss_plus - loss_minus) / (2.0 * eps);
                 double ana_grad = dW[i][j];
 
-                double denom = std::max(1e-8, std::abs(num_grad) + std::abs(ana_grad));
-                double rel_err = std::abs(num_grad - ana_grad) / denom;
+                double diff = std::abs(num_grad - ana_grad);
+                double denom = std::max(std::abs(num_grad), std::abs(ana_grad));
+                double rel_err = (denom < 1e-7) ? diff : (diff / denom);
                 if (rel_err > max_rel_error) max_rel_error = rel_err;
             }
         }

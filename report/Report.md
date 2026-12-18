@@ -9,7 +9,7 @@ TA: [Eng. Mahmoud Hadad] | Group: [s1, s2, s3]
 | Asmaa Sayed Mohammed | 20231022 |
 | Nagham Mohammed Mostafa| 20231188|
 | Omar Gamal Ibrahim| 20230250 |
-| [Name 4] | [ID 4] |
+| [Moaz Yasser Mahmour] | [20230411] |
 
 ---
 
@@ -83,14 +83,6 @@ A fixed seed makes every experiment reproducible, and changing the seed allows r
 **Raw values for the fuzzy module.** The fuzzy membership functions are defined in real medical units (for example, glucose in mg/dL), so the fuzzy module receives the cleaned but unscaled data.
 
 **Limitation.** The medians were computed on the full dataset before splitting, which leaks a very small amount of information. The effect is small, but computing them from the training set only would be stricter.
-
-[Insert Figure: class balance (fig_class_balance.png)]
-
-[Insert Figure: hidden missing values (fig_missing.png)]
-
-[Insert Screenshot: DataLoader output showing sample count, zeros before and after cleaning, and split sizes]
-
----
 
 ## 3. Why the Selected Soft Computing Techniques Are Appropriate
 
@@ -327,3 +319,39 @@ A - make the bias equal to 1 and put its weights with the other weights
 A - what does the batch do in feed forward
 ```
 **Result:** a question only: the forward pass does not use `batch_size`, which matters only in training.
+A - Create data/data_loader.h and data/data_loader.cpp (C++14, no external libraries) with a DataLoader class for diabetes.csv (8 numeric features, last column is the 0/1 label, with a header row).
+B - load(path) skips broken rows, handles Windows line endings (\r), and stores X, y and the feature names from the header.
+C - Add replaceZerosWithMedian(columns), because 0 means "missing" in Glucose, BloodPressure, SkinThickness, Insulin and BMI, plus countZeros(column) to verify the cleaning.
+D - Add split(trainRatio, valRatio, seed) that shuffles with std::mt19937 and splits into train / validation / test (test = the remainder).
+E - Add fitScaler() (mean and std from the TRAINING set only) and standardize(X) that applies (x - mean) / std, avoiding division by zero.
+F - Add getters for everything. Keep it simple, with short comments.
+#### Prompt 22
+```text
+A - Create data/data_loader.h and data/data_loader.cpp (C++14, no external libraries) with a DataLoader class for diabetes.csv (8 numeric features, last column is the 0/1 label, with a header row).
+B - load(path) skips broken rows, handles Windows line endings (\r), and stores X, y and the feature names from the header.
+C - Add replaceZerosWithMedian(columns), because 0 means "missing" in Glucose, BloodPressure, SkinThickness, Insulin and BMI, plus countZeros(column) to verify the cleaning.
+D - Add split(trainRatio, valRatio, seed) that shuffles with std::mt19937 and splits into train / validation / test (test = the remainder).
+E - Add fitScaler() (mean and std from the TRAINING set only) and standardize(X) that applies (x - mean) / std, avoiding division by zero.
+F - Add getters for everything. Keep it simple, with short comments.
+```
+**Result:** `data_loader.h/.cpp`: `DataLoader` reads the CSV (skipping broken rows and handling `\r`), replaces zeros with the column median, shuffles and splits the data into train / validation / test, and standardizes data using the training-set mean and std only.
+ 
+#### Prompt 23
+```text
+A - Create hybrid/membership.h and hybrid/membership.cpp with trapezoid(x, a, b, c, d), where a <= b <= c <= d (1 on top, linear on the edges, 0 outside).
+B - Add triangle(x, a, b, c) implemented as a trapezoid with b == c.
+C - Add struct FuzzySet { std::string name; double a, b, c, d; double degree(double x) const; }.
+D - Make sure shoulder shapes (open-ended Low/High sets) work when the outer points are -1e9 and 1e9.
+```
+**Result:** `membership.h/.cpp`: the `trapezoid` and `triangle` membership functions and the `FuzzySet` struct, whose `degree(x)` returns a membership value from 0 to 1. Very large outer points (-1e9 / 1e9) make the Low and High sets act as open-ended shoulders.
+ 
+#### Prompt 24
+```text
+A - Using FuzzySet from membership.h, create hybrid/fuzzy_module.h and hybrid/fuzzy_module.cpp with a FuzzyModule class.
+B - addFeature(name, vector<FuzzySet>) registers a feature and its sets.
+C - transformRow(row) turns one row of crisp values into fuzzy degrees (one value per set), and transform(X) does the whole dataset.
+D - Add numInputs(), numOutputs() and outputNames() (names like "Glucose_Low").
+E - Add a static factory FuzzyModule::diabetes() with 3 sets (Low = left shoulder, Medium = trapezoid, High = right shoulder) for each of the 8 features, in the same order as the CSV columns.
+```
+**Result:** `fuzzy_module.h/.cpp`: `FuzzyModule` turns the 8 crisp features into 24 fuzzy features (e.g. `Glucose_Low`, `Glucose_Medium`, `Glucose_High`). `FuzzyModule::diabetes()` holds the Low / Medium / High parameters for all 8 diabetes features.
+ 

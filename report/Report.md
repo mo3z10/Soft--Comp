@@ -355,3 +355,4 @@ E - Add a static factory FuzzyModule::diabetes() with 3 sets (Low = left shoulde
 ```
 **Result:** `fuzzy_module.h/.cpp`: `FuzzyModule` turns the 8 crisp features into 24 fuzzy features (e.g. `Glucose_Low`, `Glucose_Medium`, `Glucose_High`). `FuzzyModule::diabetes()` holds the Low / Medium / High parameters for all 8 diabetes features.
  
+## Screenshots from the Application

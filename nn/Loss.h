@@ -1,7 +1,7 @@
 #ifndef SOFT__COMP_LOSS_H
 #define SOFT__COMP_LOSS_H
 
-#include "Activations.h" 
+#include "activations.h" 
 #include <memory>
 #include <string>
 

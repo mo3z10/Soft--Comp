@@ -79,7 +79,8 @@ Matrix Layer::backward(const Matrix& grad_out) {
         for (size_t i = 0; i < static_cast<size_t>(n_in_); ++i) {
             double sum = 0.0;
             for (size_t j = 0; j < out_dim; ++j) {
-                sum += grad_z[k][j] * weights[i][j];
+                //sum += grad_z[k][j] * weights[i][j];
+                sum += grad_z[k][j] * weights[i + 1][j];
             }
             grad_in[k][i] = sum;
         }

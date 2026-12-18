@@ -2,7 +2,16 @@
 
 Soft Computing Course Project, Cairo University, Faculty of Computing and Artificial Intelligence
 
-Team members: \[ 20230411, Name 2, Name 3, Name 4\] | TA: \[End.MAhmoud\] | Group: \[Group\]
+TA: [Eng. Mahmoud Hadad] | Group: [s1, s2, s3]
+
+| Name | ID |
+| --- | --- |
+| Asmaa Sayed Mohammed | 20231022 |
+| Nagham Mohammed Mostafa| 20231188|
+| [Name 3]| [ID 3] |
+| [Name 4] | [ID 4] |
+
+---
 
 ## 1. Application / Problem Addressed
 
@@ -11,6 +20,8 @@ Diabetes is a chronic disease that often develops silently. Many patients are di
 This project builds a decision-support system that predicts whether a patient has diabetes (1) or not (0) from eight routine medical measurements: number of pregnancies, plasma glucose, diastolic blood pressure, skin-fold thickness, insulin, body mass index (BMI), diabetes pedigree function, and age. The system is intended as an early-screening aid. It does not replace a doctor’s diagnosis.
 
 The problem is a binary classification task. Our proposed solution is a **hybrid neuro-fuzzy system with a sequential integration strategy**: a fuzzy module converts the raw measurements into linguistic degrees (Low, Medium, High), and a neural network, implemented from scratch in C++, uses those degrees to make the final prediction. We compare it against a baseline neural network trained on the raw standardized features, to test whether the fuzzy stage is useful.
+
+---
 
 ## 2. The Dataset Used
 
@@ -73,11 +84,13 @@ A fixed seed makes every experiment reproducible, and changing the seed allows r
 
 **Limitation.** The medians were computed on the full dataset before splitting, which leaks a very small amount of information. The effect is small, but computing them from the training set only would be stricter.
 
-&#91;Insert Figure: class balance (fig\_class\_balance.png)\]
+[Insert Figure: class balance (fig_class_balance.png)]
 
-&#91;Insert Figure: hidden missing values (fig\_missing.png)\]
+[Insert Figure: hidden missing values (fig_missing.png)]
 
-&#91;Insert Screenshot: DataLoader output showing sample count, zeros before and after cleaning, and split sizes\]
+[Insert Screenshot: DataLoader output showing sample count, zeros before and after cleaning, and split sizes]
+
+---
 
 ## 3. Why the Selected Soft Computing Techniques Are Appropriate
 
@@ -92,16 +105,15 @@ A fixed seed makes every experiment reproducible, and changing the seed allows r
 - **Medical knowledge is vague.** Doctors describe patients with linguistic terms such as “high glucose” or “overweight”, and the boundaries between these terms are not sharp. A glucose of 125 is not meaningfully different from 127, yet a crisp threshold at 126 would place them in opposite classes.
 - **Partial membership.** A fuzzy set lets a value belong partly to two neighbouring sets. For example, a pedigree value of 0.727 is 0.615 Medium and 0.385 High. This models the gradual transition between categories.
 - **Expert knowledge as input.** The membership ranges for Glucose, BMI, BloodPressure and Age follow clinical guideline values (for example, glucose 100 and 126 mg/dL, BMI 25 and 30). For the features without a clean clinical rule (Pregnancies, SkinThickness, Insulin, DiabetesPedigreeFunction), we chose ranges from the data distribution. This gives the model domain knowledge that a raw network would have to discover by itself from only 537 training samples.
-- **Interpretability.** Fuzzy features such as Glucose\_High are readable by a clinician, which makes the system easier to explain than raw numbers.
+- **Interpretability.** Fuzzy features such as Glucose_High are readable by a clinician, which makes the system easier to explain than raw numbers.
 
+---
 
-### ---------------------------------------------------------------------------------------------------------------------------------------------------------
-
-### 4 - Hybrid Neuro-Fuzzy System Architecture
+## 4. Hybrid Neuro-Fuzzy System Architecture
 
 We use a **sequential neuro-fuzzy integration** in which a fuzzification stage precedes a feed-forward neural network (`hybrid_neuro_fuzzy`).
 
-```
+```text
 Raw Cleaned Input (8 features)
        │
        ├──► Domain-specific mode: FuzzyModule::diabetes()  ──► 24 fuzzy degrees
@@ -113,47 +125,57 @@ Raw Cleaned Input (8 features)
                                                                         │
                                                                         ▼
                                                      Diabetes Risk Probability in [0, 1]
-
 ```
 
-* **General vs. domain-specific design:** `hybrid_neuro_fuzzy` is designed to be dataset-agnostic. When no `FuzzyModule` is passed, `buildFuzzyFromData()` automatically constructs three linguistic sets (`Low`, `Medium`, `High`) per feature from training quartiles ($q_1, q_2, q_3$), with a fallback for near-constant columns so division by zero or `NaN` values are avoided. For diabetes screening, we pass `FuzzyModule::diabetes()` so the neural network receives domain-grounded membership degrees.
+- **General vs. domain-specific design:** `hybrid_neuro_fuzzy` is designed to be dataset-agnostic. When no `FuzzyModule` is passed, `buildFuzzyFromData()` automatically constructs three linguistic sets (`Low`, `Medium`, `High`) per feature from training quartiles ($q_1, q_2, q_3$), with a fallback for near-constant columns so division by zero or `NaN` values are avoided. For diabetes screening, we pass `FuzzyModule::diabetes()` so the neural network receives domain-grounded membership degrees.
+- **Integration & training workflow:** `fit()` validates input dimensions, builds or checks the `FuzzyModule`, transforms `X_train` into fuzzified features (`fuzzy_.transform(X_train)`), sizes the first neural network layer to `fuzzy_.numOutputs()`, and delegates weight optimization (`train`), evaluation (`evaluate`), and persistence (`save`/`load`) to the neural network module. Both `predict()` (batch) and `predictRow()` (single patient) apply the same fuzzification step before forward propagation.
 
-* **Integration & training workflow:** `fit()` validates input dimensions, builds or checks the `FuzzyModule`, transforms `X_train` into fuzzified features (`fuzzy_.transform(X_train)`), sizes the first neural network layer to `fuzzy_.numOutputs()`, and delegates weight optimization (`train`), evaluation (`evaluate`), and persistence (`save`/`load`) to the neural network module. Both `predict()` (batch) and `predictRow()` (single patient) apply the same fuzzification step before forward propagation.
+### 4.1 Code Organization & Unified Entry Point
 
-### 5 - Experiments, Evaluation, and Save/Load Verification
+To avoid duplicate `main()` symbols across targets in CMake while keeping test and experiment workflows modular:
 
-#### 5.1 Experimental Setup
+- `experiments/run_experiments.cpp` wraps the experiment pipeline in `namespace experiments_runner { int runExperimentsPipeline(); }` and exports `experiments/results_summary.csv`.
+- `tests/test_hybrid.cpp` wraps general, diabetes, and edge-case tests in `namespace hybrid_tests { int runHybridTests(); }` (matching the actual file path in `tests/`).
+- `main.cpp` provides the single CLI entry point (`soft_comp`) supporting `--exp`, `--test`, `--all` (default), and `--help`/`-h`.
+- `CMakeLists.txt` preserves `PROJECT_SOURCES`, keeps `test_hybrid` and `run_experiments` targets, and adds `soft_comp` with `target_include_directories(soft_comp PRIVATE ${CMAKE_SOURCE_DIR})`.
+- **Execution requirement:** Set the CLion Run Configuration **Working directory** to the repository root (`Soft--Comp`) so relative paths (`data/diabetes.csv`, `models/test_diabetes_hybrid.txt`, `experiments/results_summary.csv`) resolve cleanly.
+
+---
+
+## 5. Experiments, Evaluation, and Save/Load Verification
+
+### 5.1 Experimental Setup
 
 All experiments use the exact same $70\% / 15\% / 15\%$ split (`seed = 42`, $537$ train / $115$ validation / $116$ test samples) after median zero-replacement on columns $\{1, 2, 3, 4, 5\}$.
 
-* **Baseline Neural Network:** Trained on z-score standardized features ($8$ inputs) so zero-mean, unit-variance inputs stabilize gradient updates.
+- **Baseline Neural Network:** Trained on z-score standardized features ($8$ inputs) so zero-mean, unit-variance inputs stabilize gradient updates.
+- **Hybrid Neuro-Fuzzy (`FuzzyModule::diabetes()`):** Trained on raw zero-cleaned features ($8$ features $\rightarrow$ $24$ fuzzy membership inputs) so clinical membership functions evaluate values in their original units.
+- **Hybrid Neuro-Fuzzy (Auto Fuzzy):** Trained on raw zero-cleaned features with quartile-generated fuzzy sets ($8$ features $\rightarrow$ $24$ fuzzy membership inputs) as a generality check.
+- **Shared hyperparameters & metrics:** Hidden layers `{16, 8}`, activations `{"relu", "relu", "sigmoid"}`, `lr = 0.01`, `epochs = 100`, `batch_size = 32`, evaluated on the held-out test set at threshold $0.5$ using Accuracy, Precision, Recall, F1-Score, and confusion counts ($TP, TN, FP, FN$).
 
-* **Hybrid Neuro-Fuzzy (`FuzzyModule::diabetes()`):** Trained on raw zero-cleaned features ($8$ features $\rightarrow$ $24$ fuzzy membership inputs) so clinical membership functions evaluate values in their original units.
+### 5.2 Results Comparison
 
-* **Shared hyperparameters & metrics:** Both models share the same hidden layer sizes, activations, learning rate, epochs, and batch size, and are evaluated on the held-out test set at threshold $0.5$ using Accuracy, Precision, Recall, F1-Score, and confusion counts ($TP, TN, FP, FN$).
+| Model | Input Representation | Accuracy | Precision | Recall | F1-Score | TP | TN | FP | FN |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline NN | Standardized features ($8$) | 0.7155 | 0.5806 | 0.4737 | 0.5217 | 18 | 65 | 13 | 20 |
+| Hybrid Neuro-Fuzzy (Domain) | Raw cleaned + Diabetes Fuzzy ($24$) | 0.7845 | 0.7600 | 0.5000 | 0.6032 | 19 | 72 | 6 | 19 |
+| Hybrid Neuro-Fuzzy (Auto) | Raw cleaned + Auto Fuzzy ($24$) | 0.7500 | 0.6364 | 0.5526 | 0.5915 | 21 | 66 | 12 | 17 |
 
-#### 5.2 Results Comparison
+> **[Insert Screenshot / Output: Terminal output from `soft_comp` / `run_experiments.exe`, sample patient predictions, and `experiments/results_summary.csv`.]**
 
-| Model | Input Representation | Accuracy | Precision | Recall | F1-Score | TP | TN | FP | FN | 
-| ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- | 
-| Baseline NN | Standardized features ($8$) | \[Insert Value\] | \[Insert Value\] | \[Insert Value\] | \[Insert Value\] | \[Insert\] | \[Insert\] | \[Insert\] | \[Insert\] | 
-| Hybrid Neuro-Fuzzy | Raw cleaned + Diabetes Fuzzy ($24$) | \[Insert Value\] | \[Insert Value\] | \[Insert Value\] | \[Insert Value\] | \[Insert\] | \[Insert\] | \[Insert\] | \[Insert\] | 
+### 5.3 Discussion & Save/Load Check
 
-> **\[Insert Screenshot / Output:** Terminal output from `test_hybrid` and `experiments/run_experiments.cpp`, plus sample patient predictions and `experiments/results_summary.csv`.**\]**
+- **Performance analysis:** On the held-out test set (`threshold = 0.5`), **Hybrid Neuro-Fuzzy (Domain)** achieves the highest accuracy (`0.7845`), precision (`0.7600`), and F1-score (`0.6032`), cutting false positives from `13` (Baseline NN) to `6`. **Hybrid Neuro-Fuzzy (Auto)** achieves the highest recall (`0.5526`) and lowest false negatives (`17` vs. `20` for Baseline and `19` for Domain), demonstrating the generality of quartile-based fuzzification. Across all three models, recall remains moderate (`0.47–0.55`), which is a known limitation under MSE loss and a fixed `0.5` threshold; threshold or loss tuning is left for future work.
+- **Model persistence (save / load):** After training, the hybrid model is serialized via `save()` and reloaded into a fresh `hybrid_neuro_fuzzy` instance (initialized with `FuzzyModule::diabetes()`) via `load()`. Running `predict()` before and after loading confirms the saved parameters are restored without drift (`Save/Load check -> max prediction diff: 0.0000`).
 
-#### 5.3 Discussion & Save/Load Check
+---
 
-* **Performance analysis:** \[Insert 1 short paragraph comparing Baseline NN vs. Hybrid Neuro-Fuzzy on accuracy, recall/F1, and false negatives (missed diabetic cases), and noting any validation-set tuning adjustments.\]
+## 6. AI Usage Appendix
 
-* **Model persistence (save / load):** After training, the hybrid model is serialized via `save()` and reloaded into a fresh `hybrid_neuro_fuzzy` instance (initialized with `FuzzyModule::diabetes()`) via `load()`. Running `predict()` before and after loading confirms the saved parameters are restored without drift ($\max \text{prediction diff} \approx 0$).
+- **Initial design before using AI:** Before using AI assistance, I planned a sequential neuro-fuzzy wrapper (`hybrid_neuro_fuzzy`) that converts crisp inputs through `FuzzyModule` into a neural network, paired with unit tests (`testHybridGeneral` and `testHybridDiabetes`) and a side-by-side comparison against a standardized baseline neural network on `diabetes.csv` with accuracy, precision, recall, F1-score, and confusion matrix reporting.
+- **How AI was used:** I used AI to draft and structure `hybrid_neuro_fuzzy` (including quartile-based automatic fuzzy set generation and edge-case guards), expand `tests/test_hybrid.cpp` and `experiments/run_experiments.cpp` with clear `// TODO` integration hooks, wire `Trainer` and persistence checks, organize `main.cpp` + `CMakeLists.txt` with a single entry point, and resolve C++ standard/build/working-directory issues (C++14 standard selection, project include paths, and CLion working directory settings). All generated code and outputs were reviewed and verified against project builds and tests.
 
-### 6 - AI Usage Appendix
-
-* **Initial design before using AI:** Before using AI assistance, I planned a sequential neuro-fuzzy wrapper (`hybrid_neuro_fuzzy`) that converts crisp inputs through `FuzzyModule` into a neural network, paired with unit tests (`testHybridGeneral` and `testHybridDiabetes`) and a side-by-side comparison against a standardized baseline neural network on `diabetes.csv` with accuracy, precision, recall, F1-score, and confusion matrix reporting.
-
-* **How AI was used:** I used AI to draft and structure `hybrid_neuro_fuzzy` (including quartile-based automatic fuzzy set generation and edge-case guards), expand `tests/test_hybrid.cpp` and `experiments/run_experiments.cpp` with clear `// TODO` integration hooks, and resolve C++ standard/build/working-directory issues (C++14 standard selection, project include paths, and CLion working directory settings). All generated code and outputs were reviewed and verified against project builds and tests.
-
-* **Prompts used:**
+### Prompts Used (Prompts 1–20)
 
 #### Prompt 1
 ```text
@@ -221,25 +243,44 @@ A - Continue `experiments/run_experiments.cpp` using the train/val/test split fr
 A - Finish `experiments/run_experiments.cpp` by saving the experiment summary/metrics to a text or CSV file inside `experiments/`, and adding placeholder `// TODO (Member 2)` hooks for saving and loading the trained hybrid model and verifying predictions match. Keep the code clean and simple.
 ```
 
-* **Prompts used:**
-
 #### Prompt 12
 ```text
-A - make an activations.cpp file where we apply 5 activation functions (Sigmoid, ReLU, Tanh, Linear, Softmax) and their derivatives to matrices
+Read ONLY the attached header files first and produce a concise API & compatibility report covering:
+
+A - Exact namespaces, class names, constructors, and const/non-const method signatures for DataLoader, FuzzyModule, hybrid_neuro_fuzzy, NeuralNetwork, Config, Trainer, and Metrics.
+
+B - Type mismatches between existing code and M2's modules (for example std::vector<double> vs Matrix targets N x 1, fitScaler() / standardize(), Trainer::fit / evaluate / save / load).
+
+C - Potential symbol/linking collisions across nn/ headers (especially model_io vs trainer save/load and loss headers).
+
+D - Do NOT write implementation code yet; wait for my confirmation and the exact .cpp snippets for any ambiguous signature.
 ```
-**Result:** `activations.h/.cpp` with a base class and 5 activations, each with a function and its derivative applied to whole matrices.
 
 #### Prompt 13
 ```text
-A - make the layer.cpp and make sure the feed forward is right
+Using the verified header contracts from Step 1, update hybrid/hybrid_neuro_fuzzy.cpp (and hybrid/hybrid_neuro_fuzzy.h only if strictly required for signature alignment) to integrate Member 2's training and persistence pipeline:
+
+A- Keep the sequential neuro-fuzzy flow (FuzzyModule -> fuzzified features -> NeuralNetwork) and dataset-agnostic quartile fallback intact.
+
+B - Convert std::vector<double> labels to N x 1 Matrix cleanly when calling Trainer::fit and Trainer::evaluate.
+
+C - Implement real training inside fit(), evaluation reporting inside evaluate(), and model serialization/deserialization inside save() / load() (handling failures safely without leaving stale/broken state).
+
+D - Preserve C++14 compatibility, avoid breaking tests/test_hybrid.cpp, and list every assumption or symbol that still needs verification in nn/*.cpp.
 ```
-**Result:** `layer.h/.cpp`: a `Layer` that holds its weights and computes the forward pass (weights times inputs, then the activation), checked against a hand-computed example.
 
 #### Prompt 14
 ```text
-A - make the config.cpp and make all the parameters hyperparameters (learning rate, activation functions, ... and so on)
+Finalize experiments/run_experiments.cpp and CMakeLists.txt to run end-to-end experiments against Member 2's trained models:
+
+A - Keep the exact same 70/15/15 split (seed = 42), median zero-replacement on {1, 2, 3, 4, 5}, raw data for Neuro-Fuzzy (Domain and Auto), and standardized data (fitScaler() / standardize()) for the Baseline NN.
+
+B - Replace all TODO (Member 2) training/evaluation placeholders with actual Trainer calls, remove the "untrained weights" warning once wired, and enable the save()/load() round-trip check (max_diff verification).
+
+C - Update CMakeLists.txt minimally (keeping existing targets test_hybrid and run_experiments, C++14, and target_include_directories, while excluding nn/test_xor.cpp).
+
+D - Provide exact CLion build/run checks (including working directory at repo root Soft--Comp) and verify experiments/results_summary.csv output.
 ```
-**Result:** `config.h/.cpp`: a `Config` class holding all the hyperparameters (layer sizes, activations, learning rate, epochs, batch size, ...) with a `validate()` check.
 
 #### Prompt 15
 ```text
@@ -252,6 +293,12 @@ A - make network.cpp by calling the functions
 A - remove Xavier and He and make the weights be created randomly
 ```
 **Result:** weights now start as random numbers between -0.5 and 0.5, using a seed so the runs are repeatable.
+
+#### Prompt 17
+```text
+A - make an activations.cpp file where we apply 5 activation functions (Sigmoid, ReLU, Tanh, Linear, Softmax) and their derivatives to matrices
+```
+**Result:** `activations.h/.cpp` with a base class and 5 activations, each with a function and its derivative applied to whole matrices.
 
 #### Prompt 18
 ```text

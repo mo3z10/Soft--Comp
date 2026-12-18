@@ -1,8 +1,21 @@
 #include "hybrid/hybrid_neuro_fuzzy.h"
+#include "nn/trainer.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
+
+namespace {
+Matrix toColumnMatrix(const std::vector<double>& y) {
+    Matrix out;
+    out.reserve(y.size());
+    for (size_t i = 0; i < y.size(); ++i) {
+        out.push_back(std::vector<double>(1, y[i]));
+    }
+    return out;
+}
+} // namespace
 
 hybrid_neuro_fuzzy::hybrid_neuro_fuzzy(const std::vector<int>& hidden_layers,
                                        int output_size,
@@ -21,7 +34,7 @@ hybrid_neuro_fuzzy::hybrid_neuro_fuzzy(const std::vector<int>& hidden_layers,
 
 void hybrid_neuro_fuzzy::buildFuzzyFromData(const Matrix& X) {
     const double NEG = -1e9, POS = 1e9;
-    int num_features = (int)X[0].size();
+    int num_features = static_cast<int>(X[0].size());
     fuzzy_ = FuzzyModule();
 
     // Auto-build 3 general fuzzy sets (Low, Medium, High) per feature using quartiles (robust to outliers)
@@ -57,9 +70,9 @@ void hybrid_neuro_fuzzy::buildFuzzyFromData(const Matrix& X) {
         } else {
             // Constant feature fallback (prevents division by zero)
             sets = {
-                {"Low",    NEG,      NEG, mn - 1.0, mn},
-                {"Medium", mn - 1.0, mn,  mn,       mn + 1.0},
-                {"High",   mn,       mn + 1.0, POS, POS}
+                {"Low",        NEG,        NEG, mn - 1.0, mn},
+                {"Medium",     mn - 1.0,   mn,  mn,       mn + 1.0},
+                {"High",       mn,         mn + 1.0, POS, POS}
             };
         }
 
@@ -94,7 +107,7 @@ bool hybrid_neuro_fuzzy::fit(const Matrix& X_train, const std::vector<double>& y
     // 1. If no FuzzyModule was given, auto-build one from X_train
     if (fuzzy_.numInputs() == 0) {
         buildFuzzyFromData(X_train);
-    } else if (fuzzy_.numInputs() != (int)X_train[0].size()) {
+    } else if (fuzzy_.numInputs() != static_cast<int>(X_train[0].size())) {
         std::cerr << "Error: FuzzyModule inputs (" << fuzzy_.numInputs()
                   << ") do not match dataset features (" << X_train[0].size() << ").\n";
         return false;
@@ -103,13 +116,18 @@ bool hybrid_neuro_fuzzy::fit(const Matrix& X_train, const std::vector<double>& y
     // 2. Build the NN with input size = fuzzy_.numOutputs()
     buildNetwork();
 
-    // 3. Fuzzify training data (crisp -> fuzzy)
+    // 3. Fuzzify training data (crisp -> fuzzy) and convert labels to (N x 1)
     Matrix X_train_fuzzy = fuzzy_.transform(X_train);
+    Matrix y_train_mat = toColumnMatrix(y_train);
 
-    // 4. Train the Neural Network on the fuzzified data
-    // TODO (Member 2): Call NN training here using (*nn_), X_train_fuzzy, and y_train
-    (void)X_train_fuzzy;
-    (void)y_train;
+    // 4. Train the Neural Network via Member 2's Trainer
+    try {
+        (void)Trainer::fit(*nn_, X_train_fuzzy, y_train_mat);
+    } catch (const std::exception& ex) {
+        std::cerr << "Error during Trainer::fit: " << ex.what() << "\n";
+        nn_.reset();
+        return false;
+    }
 
     return true;
 }
@@ -125,7 +143,7 @@ Matrix hybrid_neuro_fuzzy::predict(const Matrix& X) const {
         return {};
     }
 
-    if ((int)X[0].size() != fuzzy_.numInputs()) {
+    if (static_cast<int>(X[0].size()) != fuzzy_.numInputs()) {
         std::cerr << "Error: input feature count (" << X[0].size()
                   << ") does not match FuzzyModule inputs (" << fuzzy_.numInputs() << ").\n";
         return {};
@@ -142,7 +160,7 @@ double hybrid_neuro_fuzzy::predictRow(const std::vector<double>& row) const {
         return 0.0;
     }
 
-    if ((int)row.size() != fuzzy_.numInputs()) {
+    if (static_cast<int>(row.size()) != fuzzy_.numInputs()) {
         std::cerr << "Error: row size does not match FuzzyModule inputs.\n";
         return 0.0;
     }
@@ -165,16 +183,26 @@ void hybrid_neuro_fuzzy::evaluate(const Matrix& X_test, const std::vector<double
         return;
     }
 
-    if (X_test.empty() || X_test.size() != y_test.size()) {
+    if (X_test.empty() || X_test[0].empty() || X_test.size() != y_test.size()) {
         std::cerr << "Error: invalid test data for evaluate().\n";
         return;
     }
 
-    Matrix X_test_fuzzy = fuzzy_.transform(X_test);
+    if (static_cast<int>(X_test[0].size()) != fuzzy_.numInputs()) {
+        std::cerr << "Error: test feature count does not match FuzzyModule inputs.\n";
+        return;
+    }
 
-    // TODO (Member 2): Call NN evaluation here using (*nn_), X_test_fuzzy, and y_test
-    (void)X_test_fuzzy;
-    (void)y_test;
+    Matrix X_test_fuzzy = fuzzy_.transform(X_test);
+    Matrix y_test_mat = toColumnMatrix(y_test);
+
+    try {
+        // Trainer::evaluate takes non-const NeuralNetwork&; const_cast avoids changing the .h signature.
+        EvaluationResult res = Trainer::evaluate(const_cast<NeuralNetwork&>(*nn_), X_test_fuzzy, y_test_mat);
+        std::cout << res.to_string() << "\n";
+    } catch (const std::exception& ex) {
+        std::cerr << "Error during Trainer::evaluate: " << ex.what() << "\n";
+    }
 }
 
 bool hybrid_neuro_fuzzy::save(const std::string& model_path) const {
@@ -183,9 +211,13 @@ bool hybrid_neuro_fuzzy::save(const std::string& model_path) const {
         return false;
     }
 
-    // TODO (Member 2): Call nn_->save(model_path) here
-    (void)model_path;
-    return true;
+    try {
+        Trainer::save(*nn_, model_path);
+        return true;
+    } catch (const std::exception& ex) {
+        std::cerr << "Error during Trainer::save: " << ex.what() << "\n";
+        return false;
+    }
 }
 
 bool hybrid_neuro_fuzzy::load(const std::string& model_path) {
@@ -194,17 +226,21 @@ bool hybrid_neuro_fuzzy::load(const std::string& model_path) {
         return false;
     }
 
-    if (!nn_) {
-        buildNetwork();
+    try {
+        NeuralNetwork loaded = Trainer::load(model_path);
+        const auto& sizes = loaded.config().layer_sizes;
+        if (sizes.empty() || sizes.front() != fuzzy_.numOutputs()) {
+            std::cerr << "Error: loaded network input size does not match FuzzyModule outputs.\n";
+            nn_.reset();
+            return false;
+        }
+        nn_ = std::make_shared<NeuralNetwork>(std::move(loaded));
+        return true;
+    } catch (const std::exception& ex) {
+        std::cerr << "Error during Trainer::load: " << ex.what() << "\n";
+        nn_.reset();
+        return false;
     }
-
-    // TODO (Member 2): Replace with:
-    // if (!nn_->load(model_path)) {
-    //     nn_.reset();
-    //     return false;
-    // }
-    (void)model_path;
-    return true;
 }
 
 bool hybrid_neuro_fuzzy::isFitted() const {
@@ -222,9 +258,6 @@ const FuzzyModule& hybrid_neuro_fuzzy::fuzzy() const {
     return fuzzy_;
 }
 
-// =========================================================================
-// One-call general pipeline to run from main()
-// =========================================================================
 HybridResult runHybridPipeline(const Matrix& X_train,
                                const std::vector<double>& y_train,
                                const Matrix& X_test,
@@ -248,35 +281,5 @@ HybridResult runHybridPipeline(const Matrix& X_train,
     result.predictions = result.model.predict(X_test);
     result.success = !result.predictions.empty();
 
-    // TODO (Member 2): Call result.model.evaluate(X_test, y_test) and save/load if needed
-
     return result;
 }
-
-/**
- * How to run this file (IMPORTANT: pass RAW cleaned data from loader, NOT standardized!):
- * --------------------------------------------------------------------------------------
- * DataLoader loader;
- * loader.load("diabetes.csv");
- * loader.replaceZerosWithMedian({1, 2, 3, 4, 5});
- * loader.split(0.7, 0.15, 42);
- *
- * // Way 1: 100% automatic on ANY dataset (builds fuzzy sets from X_train quartiles)
- * HybridResult res_auto = runHybridPipeline(
- *     loader.XTrain(), loader.yTrain(), loader.XTest(),
- *     {16, 8}, 1, {"relu", "relu", "sigmoid"}
- * );
- *
- * // Way 2: Pass Member 3's custom FuzzyModule (domain thresholds for diabetes)
- * HybridResult res_diabetes = runHybridPipeline(
- *     loader.XTrain(), loader.yTrain(), loader.XTest(),
- *     {16, 8}, 1, {"relu", "relu", "sigmoid"},
- *     FuzzyModule::diabetes()
- * );
- *
- * // Now you still have the trained model to save, evaluate, or predict a single patient:
- * if (res_diabetes.success) {
- *     double prob = res_diabetes.model.predictRow(loader.XTest()[0]);
- *     res_diabetes.model.save("models/hybrid_diabetes.txt");
- * }
- */

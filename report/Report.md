@@ -9,7 +9,7 @@ TA: [Eng. Mahmoud Hadad] | Group: [s1, s2, s3]
 | Asmaa Sayed Mohammed | 20231022 |
 | Nagham Mohammed Mostafa| 20231188|
 | Omar Gamal Ibrahim| 20230250 |
-| [Moaz Yasser Mahmour] | [20230411] |
+| Moaz Yasser Mahmour | 20230411 |
 
 ---
 

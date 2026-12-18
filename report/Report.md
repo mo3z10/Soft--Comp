@@ -136,7 +136,12 @@ To avoid duplicate `main()` symbols across targets in CMake while keeping test a
 
 - `experiments/run_experiments.cpp` wraps the experiment pipeline in `namespace experiments_runner { int runExperimentsPipeline(); }` and exports `experiments/results_summary.csv`.
 - `tests/test_hybrid.cpp` wraps general, diabetes, and edge-case tests in `namespace hybrid_tests { int runHybridTests(); }` (matching the actual file path in `tests/`).
-- `main.cpp` provides the single CLI entry point (`soft_comp`) supporting `--exp`, `--test`, `--all` (default), and `--help`/`-h`.
+- `main.cpp` provides the single CLI/interactive entry point (`soft_comp`) supporting both command-line flags (`--exp`, `--test`, `--all`, `--predict-file`, `--predict-row`) and an interactive `std::cin` menu when launched without arguments:
+  1. `All (Tests + Experiments)` (`1` / `--all`)
+  2. `Tests only` (`2` / `--test`)
+  3. `Experiments only` (`3` / `--exp`)
+  4. `Predict from CSV file` (`4` / `--predict-file`) — prompts for CSV path and optional saved model path (default `models/test_diabetes_hybrid.txt`), skips header rows if present, handles both 8-feature and 9-feature (`Outcome`-suffixed) rows, and prints line-by-line probabilities and binary predictions at threshold $0.5$.
+  5. `Predict single patient (interactive)` (`5` / `--predict-row`) — prompts for optional saved model path and reads the 8 clinical features via `std::cin` (`Pregnancies`, `Glucose`, `BloodPressure`, `SkinThickness`, `Insulin`, `BMI`, `DiabetesPedigreeFunction`, `Age`), outputting probability and class via `predictRow()`.
 - `CMakeLists.txt` preserves `PROJECT_SOURCES`, keeps `test_hybrid` and `run_experiments` targets, and adds `soft_comp` with `target_include_directories(soft_comp PRIVATE ${CMAKE_SOURCE_DIR})`.
 - **Execution requirement:** Set the CLion Run Configuration **Working directory** to the repository root (`Soft--Comp`) so relative paths (`data/diabetes.csv`, `models/test_diabetes_hybrid.txt`, `experiments/results_summary.csv`) resolve cleanly.
 
@@ -281,39 +286,43 @@ C - Update CMakeLists.txt minimally (keeping existing targets test_hybrid and ru
 
 D - Provide exact CLion build/run checks (including working directory at repo root Soft--Comp) and verify experiments/results_summary.csv output.
 ```
-
 #### Prompt 15
+```text
+A - allow the main code to take input from user like the file and predict the result
+```
+
+#### Prompt 16
 ```text
 A - make network.cpp by calling the functions
 ```
 **Result:** `network.h/.cpp`: `NeuralNetwork` builds the layers from a `Config` and runs `forward()` and `predict()` through them.
 
-#### Prompt 16
+#### Prompt 17
 ```text
 A - remove Xavier and He and make the weights be created randomly
 ```
 **Result:** weights now start as random numbers between -0.5 and 0.5, using a seed so the runs are repeatable.
 
-#### Prompt 17
+#### Prompt 18
 ```text
 A - make an activations.cpp file where we apply 5 activation functions (Sigmoid, ReLU, Tanh, Linear, Softmax) and their derivatives to matrices
 ```
 **Result:** `activations.h/.cpp` with a base class and 5 activations, each with a function and its derivative applied to whole matrices.
 
-#### Prompt 18
+#### Prompt 19
 ```text
 A - remove the init method
 B - remove the momentum (it is not explained in the lectures)
 ```
 **Result:** removed both from `Config` and `Layer`, so the weight update is plain gradient descent.
 
-#### Prompt 19
+#### Prompt 20
 ```text
 A - make the bias equal to 1 and put its weights with the other weights
 ```
 **Result:** a constant input of 1 is added to every sample, and its weights are row 0 of the weight matrix, trained like the others.
 
-#### Prompt 20
+#### Prompt 21
 ```text
 A - what does the batch do in feed forward
 ```
